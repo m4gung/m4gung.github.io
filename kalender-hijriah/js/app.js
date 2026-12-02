@@ -1039,8 +1039,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const year = parseInt(selectPdfYear.value, 10) || currentViewYear;
     const paper = selectPdfPaper.value || 'A4';
     const orientation = selectPdfOrientation.value || 'portrait';
-    const { canvas } = PdfExportEngine.renderYearCalendarToCanvas(year, paper, orientation);
-    pdfPreviewImg.src = canvas.toDataURL('image/jpeg', 0.85);
+    const { canvas } = PdfExportEngine.renderYearCalendarToCanvas(year, paper, orientation, true);
+    pdfPreviewImg.src = canvas.toDataURL('image/png');
   }
 
   if (btnOpenPdfExport && modalPdfExport) {

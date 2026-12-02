@@ -66,24 +66,27 @@ const PdfExportEngine = (() => {
 
   /**
    * Merender Kalender 1 Tahun Penuh ke Canvas beresolusi tinggi
+   * @param {boolean} isPreview - true untuk pratinjau cepat, false untuk cetak/PDF ultra-tajam (305-355 DPI)
    */
-  function renderYearCalendarToCanvas(year, paperKey = 'A4', orientation = 'portrait') {
+  function renderYearCalendarToCanvas(year, paperKey = 'A4', orientation = 'portrait', isPreview = false) {
     const paper = PAPER_SIZES[paperKey] || PAPER_SIZES.A4;
     const isLandscape = orientation === 'landscape';
     const pageWmm = isLandscape ? paper.heightMm : paper.widthMm;
     const pageHmm = isLandscape ? paper.widthMm : paper.heightMm;
 
-    // 9 px/mm ~ 229 DPI (tajam untuk cetak & cepat dirender)
-    const pxPerMm = 9;
+    // 14 px/mm (~355 DPI) untuk A4/F4, 12 px/mm (~305 DPI) untuk A3, 6 px/mm untuk pratinjau cepat
+    const pxPerMm = isPreview ? 6 : (paperKey === 'A3' ? 12 : 14);
     const W = Math.round(pageWmm * pxPerMm);
     const H = Math.round(pageHmm * pxPerMm);
 
     const canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: false });
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
 
-    // Scale factor relatif terhadap lebar A4 Portrait (1890px)
+    // Scale factor relatif terhadap lebar A4 Portrait standar (1890px pada 9 px/mm)
     const s = W / 1890;
 
     // Background putih bersih untuk print
@@ -641,8 +644,8 @@ const PdfExportEngine = (() => {
       compress: true
     });
 
-    const imgData = canvas.toDataURL('image/jpeg', 0.95);
-    doc.addImage(imgData, 'JPEG', 0, 0, formatArr[0], formatArr[1], undefined, 'FAST');
+    const imgData = canvas.toDataURL('image/png');
+    doc.addImage(imgData, 'PNG', 0, 0, formatArr[0], formatArr[1], undefined, 'NONE');
     doc.save(`Kalender-Hijriah-${year}-${paper.name}-${orientation}.pdf`);
   }
 
