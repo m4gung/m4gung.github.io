@@ -118,26 +118,15 @@ const PdfExportEngine = (() => {
     ctx.fillStyle = '#d1fae5';
     ctx.font = `600 ${Math.round(17 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
     ctx.fillText(
-      `Tahun Hijriah ${hijriYearSpan}  •  Taqwim Kemenag RI (Neo MABIMS)  •  Pasaran Jawa  •  Ompo Uleng  •  Bilangan 3`,
+      `Tahun Hijriah ${hijriYearSpan}`,
       margin + 28 * s,
       margin + headerH * 0.73
     );
 
-    // Badge Ukuran Kertas di Kanan Header
-    ctx.textAlign = 'right';
-    ctx.fillStyle = 'rgba(255,255,255,0.18)';
-    const badgeW = 190 * s;
-    const badgeH = 38 * s;
-    drawRoundedRect(ctx, margin + contentW - badgeW - 22 * s, margin + (headerH - badgeH) / 2, badgeW, badgeH, 10 * s);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = `bold ${Math.round(16 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-    ctx.fillText(`${paper.name} ${isLandscape ? 'Landscape' : 'Portrait'}`, margin + contentW - 36 * s, margin + headerH / 2);
-
     // 2. AREA GRID 12 BULAN & FOOTER PENJELASAN
-    const gapAfterHeader = 16 * s;
-    const footerH = isLandscape ? Math.round(H * 0.21) : Math.round(H * 0.195);
-    const gapBeforeFooter = 16 * s;
+    const gapAfterHeader = 14 * s;
+    const footerH = isLandscape ? Math.round(H * 0.23) : Math.round(H * 0.21);
+    const gapBeforeFooter = 14 * s;
 
     const gridTop = margin + headerH + gapAfterHeader;
     const gridH = H - margin - footerH - gapBeforeFooter - gridTop;
@@ -383,79 +372,192 @@ const PdfExportEngine = (() => {
     ctx.font = `600 ${Math.round(11.5 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
     ctx.fillText('Titik Oranye: Hari Besar Islam / Nasional', lx + 16 * s, ly);
 
-    // 3 Kolom Penjelasan Singkat & Rapi
-    const bodyY = y + legendH + 10 * s;
-    const bodyH = h - legendH - 18 * s;
-    const colGap = 14 * s;
-    const col1W = w * 0.40;
-    const col2W = w * 0.28;
+    // 3 Kolom: [1] Tabel Matriks Ompo Uleng, [2] Bilangan 3, [3] Weton & Taqwim
+    const bodyY = y + legendH + 8 * s;
+    const bodyH = h - legendH - 16 * s;
+    const colGap = 12 * s;
+    const col1W = w * 0.46;
+    const col2W = w * 0.26;
     const col3W = w - col1W - col2W - colGap * 2 - 24 * s;
 
     const c1x = x + 12 * s;
     const c2x = c1x + col1W + colGap;
     const c3x = c2x + col2W + colGap;
 
-    // --- KOLOM 1: OMPO ULENG ---
+    // --- KOLOM 1: TABEL MATRIKS RUMUS KALENDER HIJRIAH [OMPO ULENG] ---
     ctx.fillStyle = '#ffffff';
     ctx.strokeStyle = '#cbd5e1';
     drawRoundedRect(ctx, c1x, bodyY, col1W, bodyH, 8 * s);
     ctx.fill();
     ctx.stroke();
 
-    ctx.textBaseline = 'top';
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#065f46';
-    ctx.font = `bold ${Math.round(12.5 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-    ctx.fillText('1. OMPO ULENG (Tradisi Kalender Hijriah Bugis)', c1x + 10 * s, bodyY + 8 * s);
+    const tblPad = 6 * s;
+    const tblX = c1x + tblPad;
+    const tblY = bodyY + tblPad;
+    const tblW = col1W - tblPad * 2;
+    const keyBarH = Math.max(18 * s, bodyH * 0.125);
+    const tblH = bodyH - tblPad * 2 - keyBarH - 5 * s;
 
-    ctx.fillStyle = '#334155';
-    ctx.font = `400 ${Math.round(10.5 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-    const nextY1 = wrapText(
-      ctx,
-      'Menentukan sifat waktu (06-09, 09-11, 11-01, 01-03, 03-06) berdasar siklus 5 baris tanggal Hijriah:',
-      c1x + 10 * s,
-      bodyY + 26 * s,
-      col1W - 20 * s,
-      14 * s
-    );
+    // Total 11 columns (6 date cols + 5 time cols), 7 rows (2 header rows + 5 data rows)
+    const numRows = 7;
+    const rowH = tblH / numRows;
+    const dateAreaW = tblW * 0.50;
+    const timeAreaW = tblW * 0.50;
+    const dateColW = dateAreaW / 6;
+    const timeColW = timeAreaW / 5;
 
-    // Mini Status Badges inside Ompo Uleng box
-    const statuses = [
-      { sym: 'ا', name: 'Hidup (Baik/Berkah)', bg: '#22c55e', fg: '#ffffff' },
-      { sym: 'ل', name: 'Mati (Pantangan)', bg: '#111827', fg: '#ffffff' },
-      { sym: 'ج', name: 'Berisi (Rezeki)', bg: '#eab308', fg: '#1f2937' },
-      { sym: 'م', name: 'Berdarah (Waspada)', bg: '#ef4444', fg: '#ffffff' },
-      { sym: 'د', name: 'Kosong (Netral)', bg: '#06b6d4', fg: '#ffffff' }
-    ];
-    let sx = c1x + 10 * s;
-    let sy = nextY1 + 3 * s;
-    const itemW = (col1W - 24 * s) / 3;
-    statuses.forEach((st, idx) => {
-      const ix = sx + (idx % 3) * itemW;
-      const iy = sy + Math.floor(idx / 3) * 20 * s;
-      ctx.fillStyle = st.bg;
-      drawRoundedRect(ctx, ix, iy, 16 * s, 16 * s, 3 * s);
-      ctx.fill();
-      ctx.fillStyle = st.fg;
-      ctx.textAlign = 'center';
-      ctx.font = `bold ${Math.round(10.5 * s)}px sans-serif`;
-      ctx.fillText(st.sym, ix + 8 * s, iy + 2.5 * s);
-      ctx.fillStyle = '#1e293b';
-      ctx.textAlign = 'left';
-      ctx.font = `600 ${Math.round(9.8 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-      ctx.fillText(st.name, ix + 20 * s, iy + 3 * s);
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+
+    // Header Row 1: Waktu (Jam) -> | Sore | Siang (3 cols) | Pagi
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(tblX, tblY, dateAreaW, rowH);
+    ctx.fillStyle = '#16a34a';
+    ctx.fillRect(tblX + dateAreaW, tblY, timeAreaW, rowH);
+
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = Math.max(0.6, 0.9 * s);
+    ctx.strokeRect(tblX, tblY, dateAreaW, rowH);
+    ctx.strokeRect(tblX + dateAreaW, tblY, timeColW, rowH);
+    ctx.strokeRect(tblX + dateAreaW + timeColW, tblY, timeColW * 3, rowH);
+    ctx.strokeRect(tblX + dateAreaW + timeColW * 4, tblY, timeColW, rowH);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = `bold ${Math.round(9.5 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.fillText('Waktu (Jam) →', tblX + dateAreaW / 2, tblY + rowH / 2);
+    ctx.fillText('Sore', tblX + dateAreaW + timeColW * 0.5, tblY + rowH / 2);
+    ctx.fillText('Siang', tblX + dateAreaW + timeColW * 2.5, tblY + rowH / 2);
+    ctx.fillText('Pagi', tblX + dateAreaW + timeColW * 4.5, tblY + rowH / 2);
+
+    // Header Row 2: Kalender Hijriah [Ompo Uleng] ↓ | 3-6 | 1-3 | 11-1 | 9-11 | 6-9
+    const r2Y = tblY + rowH;
+    ctx.fillStyle = '#ea580c';
+    ctx.fillRect(tblX, r2Y, dateAreaW, rowH);
+    ctx.strokeRect(tblX, r2Y, dateAreaW, rowH);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `bold ${Math.round(9 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.fillText('Kalender Hijriah [Ompo Uleng] ↓', tblX + dateAreaW / 2, r2Y + rowH / 2);
+
+    const timeLabels = ['3 - 6', '1 - 3', '11 - 1', '9 - 11', '6 - 9'];
+    timeLabels.forEach((lbl, idx) => {
+      const tx = tblX + dateAreaW + idx * timeColW;
+      ctx.fillStyle = '#ffedd5';
+      ctx.fillRect(tx, r2Y, timeColW, rowH);
+      ctx.strokeRect(tx, r2Y, timeColW, rowH);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = `bold ${Math.round(8.8 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+      ctx.fillText(lbl, tx + timeColW / 2, r2Y + rowH / 2);
     });
 
-    ctx.fillStyle = '#475569';
-    ctx.font = `500 ${Math.round(9.5 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-    wrapText(
-      ctx,
-      'Siklus Baris: B1(1,6,11,16,21,26) Pagi Hidup • B2(2,7,12,17,22,27) Pagi Kosong • B3(3,8,13,18,23,28) Pagi Berdarah • B4(4,9,14,19,24,29) Pagi Berisi • B5(5,10,15,20,25,30) Pagi Mati.',
-      c1x + 10 * s,
-      sy + 44 * s,
-      col1W - 20 * s,
-      12.5 * s
-    );
+    // 5 Data Rows persis gambar referensi
+    const matrixRows = [
+      {
+        dates: [26, 21, 16, 11, 6, 1],
+        yellowIdx: [0, 4],
+        cells: [
+          { sym: 'د', bg: '#06b6d4', fg: '#ffffff' },
+          { sym: 'م', bg: '#ef4444', fg: '#ffffff' },
+          { sym: 'ج', bg: '#eab308', fg: '#0f172a' },
+          { sym: 'ل', bg: '#111827', fg: '#ffffff' },
+          { sym: 'ا', bg: '#22c55e', fg: '#ffffff' }
+        ]
+      },
+      {
+        dates: [27, 22, 17, 12, 7, 2],
+        yellowIdx: [1, 5],
+        cells: [
+          { sym: 'م', bg: '#ef4444', fg: '#ffffff' },
+          { sym: 'ج', bg: '#eab308', fg: '#0f172a' },
+          { sym: 'ل', bg: '#111827', fg: '#ffffff' },
+          { sym: 'ا', bg: '#22c55e', fg: '#ffffff' },
+          { sym: 'د', bg: '#06b6d4', fg: '#ffffff' }
+        ]
+      },
+      {
+        dates: [28, 23, 18, 13, 8, 3],
+        yellowIdx: [2],
+        cells: [
+          { sym: 'ج', bg: '#eab308', fg: '#0f172a' },
+          { sym: 'ل', bg: '#111827', fg: '#ffffff' },
+          { sym: 'ا', bg: '#22c55e', fg: '#ffffff' },
+          { sym: 'د', bg: '#06b6d4', fg: '#ffffff' },
+          { sym: 'م', bg: '#ef4444', fg: '#ffffff' }
+        ]
+      },
+      {
+        dates: [29, 24, 19, 14, 9, 4],
+        yellowIdx: [3],
+        cells: [
+          { sym: 'ل', bg: '#111827', fg: '#ffffff' },
+          { sym: 'ا', bg: '#22c55e', fg: '#ffffff' },
+          { sym: 'د', bg: '#06b6d4', fg: '#ffffff' },
+          { sym: 'م', bg: '#ef4444', fg: '#ffffff' },
+          { sym: 'ج', bg: '#eab308', fg: '#0f172a' }
+        ]
+      },
+      {
+        dates: [30, 25, 20, 15, 10, 5],
+        yellowIdx: [0, 4],
+        cells: [
+          { sym: 'ا', bg: '#22c55e', fg: '#ffffff' },
+          { sym: 'د', bg: '#06b6d4', fg: '#ffffff' },
+          { sym: 'م', bg: '#ef4444', fg: '#ffffff' },
+          { sym: 'ج', bg: '#eab308', fg: '#0f172a' },
+          { sym: 'ل', bg: '#111827', fg: '#ffffff' }
+        ]
+      }
+    ];
+
+    matrixRows.forEach((rowObj, rIdx) => {
+      const ry = tblY + (rIdx + 2) * rowH;
+
+      // 6 date cells
+      rowObj.dates.forEach((dVal, dIdx) => {
+        const dx = tblX + dIdx * dateColW;
+        const isYel = rowObj.yellowIdx.includes(dIdx);
+        ctx.fillStyle = isYel ? '#fef08a' : '#ffffff';
+        ctx.fillRect(dx, ry, dateColW, rowH);
+        ctx.strokeRect(dx, ry, dateColW, rowH);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = `bold ${Math.round(9 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+        ctx.fillText(String(dVal), dx + dateColW / 2, ry + rowH / 2);
+      });
+
+      // 5 status cells
+      rowObj.cells.forEach((cObj, cIdx) => {
+        const cx = tblX + dateAreaW + cIdx * timeColW;
+        ctx.fillStyle = cObj.bg;
+        ctx.fillRect(cx, ry, timeColW, rowH);
+        ctx.strokeRect(cx, ry, timeColW, rowH);
+        ctx.fillStyle = cObj.fg;
+        ctx.font = `bold ${Math.round(11 * s)}px sans-serif`;
+        ctx.fillText(cObj.sym, cx + timeColW / 2, ry + rowH / 2);
+      });
+    });
+
+    // Bottom 5-item key strip inside Column 1
+    const keyY = tblY + tblH + 5 * s;
+    const keyItems = [
+      { label: 'Hidup : ا', bg: '#22c55e', fg: '#ffffff' },
+      { label: 'Mati : ل', bg: '#111827', fg: '#ffffff' },
+      { label: 'Berisi : ج', bg: '#eab308', fg: '#0f172a' },
+      { label: 'Berdarah : م', bg: '#ef4444', fg: '#ffffff' },
+      { label: 'Kosong : د', bg: '#06b6d4', fg: '#ffffff' }
+    ];
+    const kItemW = tblW / 5;
+    keyItems.forEach((ki, idx) => {
+      const kx = tblX + idx * kItemW;
+      ctx.fillStyle = ki.bg;
+      ctx.fillRect(kx, keyY, kItemW, keyBarH);
+      ctx.strokeRect(kx, keyY, kItemW, keyBarH);
+      ctx.fillStyle = ki.fg;
+      ctx.font = `bold ${Math.round(8.5 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+      ctx.fillText(ki.label, kx + kItemW / 2, keyY + keyBarH / 2);
+    });
+
+    ctx.textBaseline = 'top';
+    ctx.textAlign = 'left';
 
     // --- KOLOM 2: BILANGAN 3 ---
     ctx.fillStyle = '#ffffff';
