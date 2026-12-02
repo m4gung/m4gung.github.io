@@ -37,6 +37,9 @@
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
   
+  <!-- jsPDF untuk Export Kalender 1 Tahun -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  
   <!-- Custom CSS -->
   <link rel="stylesheet" href="css/style.css">
 </head>
@@ -74,6 +77,11 @@
         <button id="btnOpenAddEvent" class="px-3 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition-colors shadow-sm flex items-center gap-1">
           <i data-lucide="plus" class="w-3.5 h-3.5"></i>
           <span class="hidden sm:inline">Tambah Rencana</span>
+        </button>
+
+        <button id="btnOpenPdfExport" title="Download PDF Kalender 1 Tahun (A4/F4/A3)" class="px-3 py-1.5 text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-white rounded-lg transition-colors shadow-sm flex items-center gap-1">
+          <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">PDF 1 Tahun</span>
         </button>
 
         <button id="btnOpenSettings" title="Pengaturan & Koreksi Rumus" class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
@@ -650,6 +658,73 @@
     </div>
   </div>
 
+  <!-- MODAL: Download & Print PDF Kalender Setahun -->
+  <div id="modalPdfExport" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-4xl w-full p-6 shadow-2xl border border-slate-200 dark:border-slate-700 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-700 pb-3">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center">
+            <i data-lucide="file-down" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900 dark:text-white">Download Kalender Setahun (PDF Siap Cetak)</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Lengkap 12 bulan, Hijriah Kemenag, Pasaran Jawa, Ompo Uleng, Bilangan 3 & penjelasan rapi</p>
+          </div>
+        </div>
+        <button id="btnCloseModalPdf" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Kontrol Pilihan Tahun, Kertas & Orientasi -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Tahun Kalender</label>
+          <select id="selectPdfYear" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-semibold outline-none focus:ring-2 focus:ring-emerald-500">
+            <!-- Diisi via JS -->
+          </select>
+        </div>
+
+        <div>
+          <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Ukuran Kertas Siap Cetak</label>
+          <select id="selectPdfPaper" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-semibold outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="A4">A4 (210 × 297 mm)</option>
+            <option value="F4">F4 / Folio (215 × 330 mm)</option>
+            <option value="A3">A3 (297 × 420 mm)</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Orientasi Halaman</label>
+          <select id="selectPdfOrientation" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-semibold outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="portrait">Portrait (3 × 4 Bulan)</option>
+            <option value="landscape">Landscape (4 × 3 Bulan)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Pratinjau Layout Kalender -->
+      <div class="bg-slate-100 dark:bg-slate-900/80 rounded-xl p-3 border border-slate-200 dark:border-slate-700 flex flex-col items-center justify-center">
+        <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-2">Pratinjau Layout Cetak</span>
+        <div class="w-full flex justify-center overflow-auto max-h-[46vh]">
+          <img id="pdfPreviewImg" alt="Pratinjau Kalender PDF" class="max-h-[44vh] w-auto rounded shadow-md border border-slate-300 bg-white" />
+        </div>
+      </div>
+
+      <!-- Tombol Aksi Download & Print -->
+      <div class="flex flex-col sm:flex-row items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-700">
+        <button type="button" id="btnPrintYearPdf" class="w-full sm:w-auto px-4 py-2.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="printer" class="w-4 h-4"></i>
+          <span>Print Langsung</span>
+        </button>
+        <button type="button" id="btnDownloadYearPdf" class="w-full sm:w-auto px-5 py-2.5 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>Download PDF Full 1 Tahun</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Footer -->
   <footer class="mt-auto border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-4 text-center text-xs text-slate-500 dark:text-slate-400">
     <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
@@ -666,6 +741,7 @@
   <script src="js/prayer-engine.js"></script>
   <script src="js/holidays.js"></script>
   <script src="js/events-engine.js"></script>
+  <script src="js/pdf-export.js"></script>
   <script src="js/app.js"></script>
   
   <!-- PWA Service Worker Registration & Install Prompt -->

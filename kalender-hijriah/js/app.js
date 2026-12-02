@@ -1011,6 +1011,90 @@ document.addEventListener('DOMContentLoaded', () => {
     updateSelectedDateView(selectedDate);
   });
 
+  // Modal Export PDF 1 Tahun
+  const modalPdfExport = document.getElementById('modalPdfExport');
+  const btnOpenPdfExport = document.getElementById('btnOpenPdfExport');
+  const btnCloseModalPdf = document.getElementById('btnCloseModalPdf');
+  const selectPdfYear = document.getElementById('selectPdfYear');
+  const selectPdfPaper = document.getElementById('selectPdfPaper');
+  const selectPdfOrientation = document.getElementById('selectPdfOrientation');
+  const pdfPreviewImg = document.getElementById('pdfPreviewImg');
+  const btnDownloadYearPdf = document.getElementById('btnDownloadYearPdf');
+  const btnPrintYearPdf = document.getElementById('btnPrintYearPdf');
+
+  function populatePdfYears() {
+    if (!selectPdfYear) return;
+    selectPdfYear.innerHTML = '';
+    for (let y = 1950; y <= 2100; y++) {
+      const opt = document.createElement('option');
+      opt.value = y;
+      opt.textContent = y;
+      if (y === currentViewYear) opt.selected = true;
+      selectPdfYear.appendChild(opt);
+    }
+  }
+
+  function updatePdfPreview() {
+    if (!pdfPreviewImg || typeof PdfExportEngine === 'undefined') return;
+    const year = parseInt(selectPdfYear.value, 10) || currentViewYear;
+    const paper = selectPdfPaper.value || 'A4';
+    const orientation = selectPdfOrientation.value || 'portrait';
+    const { canvas } = PdfExportEngine.renderYearCalendarToCanvas(year, paper, orientation);
+    pdfPreviewImg.src = canvas.toDataURL('image/jpeg', 0.85);
+  }
+
+  if (btnOpenPdfExport && modalPdfExport) {
+    populatePdfYears();
+
+    btnOpenPdfExport.addEventListener('click', () => {
+      selectPdfYear.value = currentViewYear;
+      modalPdfExport.classList.remove('hidden');
+      updatePdfPreview();
+      if (window.lucide) window.lucide.createIcons();
+    });
+
+    btnCloseModalPdf.addEventListener('click', () => modalPdfExport.classList.add('hidden'));
+
+    [selectPdfYear, selectPdfPaper, selectPdfOrientation].forEach(el => {
+      if (el) el.addEventListener('change', updatePdfPreview);
+    });
+
+    if (btnDownloadYearPdf) {
+      btnDownloadYearPdf.addEventListener('click', async () => {
+        const year = parseInt(selectPdfYear.value, 10) || currentViewYear;
+        const paper = selectPdfPaper.value || 'A4';
+        const orientation = selectPdfOrientation.value || 'portrait';
+        const origHtml = btnDownloadYearPdf.innerHTML;
+        btnDownloadYearPdf.disabled = true;
+        btnDownloadYearPdf.innerHTML = '<span>Membuat PDF...</span>';
+
+        try {
+          await PdfExportEngine.downloadYearPdf(year, paper, orientation);
+        } catch (err) {
+          console.error('Gagal download PDF:', err);
+          alert(err.message || 'Gagal membuat PDF. Coba gunakan tombol Print Langsung.');
+        } finally {
+          btnDownloadYearPdf.disabled = false;
+          btnDownloadYearPdf.innerHTML = origHtml;
+          if (window.lucide) window.lucide.createIcons();
+        }
+      });
+    }
+
+    if (btnPrintYearPdf) {
+      btnPrintYearPdf.addEventListener('click', () => {
+        const year = parseInt(selectPdfYear.value, 10) || currentViewYear;
+        const paper = selectPdfPaper.value || 'A4';
+        const orientation = selectPdfOrientation.value || 'portrait';
+        try {
+          PdfExportEngine.printYearCalendar(year, paper, orientation);
+        } catch (err) {
+          alert(err.message || 'Gagal membuka jendela cetak.');
+        }
+      });
+    }
+  }
+
   // Initial Render
   renderCalendar();
   updateSelectedDateView(selectedDate);
