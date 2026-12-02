@@ -2,12 +2,15 @@
  * sw.js - Service Worker untuk Caching & PWA Offline
  */
 
-const CACHE_NAME = 'kalender-hijriah-v4';
+const CACHE_NAME = 'kalender-hijriah-v5';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
   './css/style.css',
+  './lib/tailwindcss.js',
+  './lib/lucide.min.js',
+  './lib/jspdf.umd.min.js',
   './js/hijri-engine.js',
   './js/ompo-uleng.js',
   './js/bilangan-3.js',
