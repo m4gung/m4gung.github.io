@@ -77,6 +77,200 @@ const HolidaysData = (() => {
     ]
   };
 
+  const CACHE_PREFIX = 'kalender_hijriah_holidays_v1_';
+  const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 hari
+  const API_ENDPOINTS = [
+    () => 'https://raw.githubusercontent.com/guangrei/APIHariLibur_V2/main/holidays.json',
+    (year) => `https://date.nager.at/api/v3/PublicHolidays/${year}/ID`
+  ];
+
+  const syncedYears = new Set();
+  const inFlightSync = new Map();
+  const sourceStatusByYear = {};
+
+  function getCacheKey(year) {
+    return `${CACHE_PREFIX}${year}`;
+  }
+
+  function loadYearFromStorage(year) {
+    try {
+      if (typeof localStorage === 'undefined') return null;
+      const raw = localStorage.getItem(getCacheKey(year));
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.national) || !Array.isArray(parsed.cuti)) return null;
+      return parsed;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function saveYearToStorage(year, payload) {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      localStorage.setItem(getCacheKey(year), JSON.stringify(payload));
+    } catch (_) {
+      // Abaikan jika storage penuh / private mode
+    }
+  }
+
+  function applyYearData(year, data, sourceLabel) {
+    if (Array.isArray(data.national) && data.national.length > 0) {
+      YEARLY_NATIONAL_HOLIDAYS[year] = data.national;
+    }
+    if (Array.isArray(data.cuti) && data.cuti.length > 0) {
+      CUTI_BERSAMA_BY_YEAR[year] = data.cuti;
+    }
+    sourceStatusByYear[year] = sourceLabel;
+  }
+
+  function normalizeApiPayload(year, payload) {
+    let entries = [];
+    if (Array.isArray(payload)) {
+      entries = payload.map((item) => ({
+        dateStr: item && (item.holiday_date || item.tanggal || item.date),
+        name: item && (item.holiday_name || item.keterangan || item.localName || item.name),
+        isCuti: Boolean(item && item.is_cuti === true),
+        isNationalHoliday: item ? item.is_national_holiday : true
+      }));
+    } else if (payload && typeof payload === 'object') {
+      entries = Object.entries(payload).map(([dateKey, val]) => ({
+        dateStr: dateKey,
+        name: val && (val.summary || val.name || val.keterangan),
+        isCuti: Boolean(val && val.is_cuti === true),
+        isNationalHoliday: true
+      }));
+    } else {
+      return null;
+    }
+
+    const national = [];
+    const cuti = [];
+    const seenNational = new Set();
+    const seenCuti = new Set();
+
+    entries.forEach((item) => {
+      const dateStr = String(item.dateStr || '').trim();
+      const match = dateStr.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (!match) return;
+      const y = parseInt(match[1], 10);
+      const m = parseInt(match[2], 10);
+      const d = parseInt(match[3], 10);
+      if (y !== year || m < 1 || m > 12 || d < 1 || d > 31) return;
+
+      const name = String(item.name || '').trim();
+      if (!name) return;
+
+      const key = `${m}-${d}`;
+      const isCuti = item.isCuti || /cuti\s+bersama|joint\s+holiday/i.test(name);
+      if (isCuti) {
+        if (!seenCuti.has(key)) {
+          seenCuti.add(key);
+          cuti.push({ month: m, day: d, name });
+        }
+        return;
+      }
+
+      if (item.isNationalHoliday === false) return;
+      const isFixed = FIXED_GREGORIAN_HOLIDAYS.some(f => f.month === m && f.day === d);
+      if (!isFixed && !seenNational.has(key)) {
+        seenNational.add(key);
+        national.push({ month: m, day: d, name });
+      }
+    });
+
+    if (national.length === 0 && cuti.length === 0) return null;
+    return { national, cuti };
+  }
+
+  async function fetchJsonWithTimeout(url, timeoutMs = 5000) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+      const res = await fetch(url, controller ? { signal: controller.signal } : undefined);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  async function syncYear(year, options = {}) {
+    const targetYear = parseInt(year, 10);
+    if (!targetYear || typeof fetch === 'undefined') return false;
+
+    const force = Boolean(options.force);
+    if (!force && syncedYears.has(targetYear)) return false;
+
+    // Hydrate dari cache localStorage terlebih dahulu
+    const cached = loadYearFromStorage(targetYear);
+    if (cached) {
+      applyYearData(targetYear, cached, 'cache');
+      if (!force && (Date.now() - (cached.fetchedAt || 0)) < CACHE_TTL_MS) {
+        syncedYears.add(targetYear);
+        return false;
+      }
+    }
+
+    if (inFlightSync.has(targetYear)) {
+      return inFlightSync.get(targetYear);
+    }
+
+    const job = (async () => {
+      for (const buildUrl of API_ENDPOINTS) {
+        try {
+          const raw = await fetchJsonWithTimeout(buildUrl(targetYear), 5000);
+          const normalized = normalizeApiPayload(targetYear, raw);
+          if (!normalized) continue;
+
+          const payload = {
+            fetchedAt: Date.now(),
+            national: normalized.national,
+            cuti: normalized.cuti
+          };
+          saveYearToStorage(targetYear, payload);
+          applyYearData(targetYear, payload, 'api');
+          syncedYears.add(targetYear);
+          return true;
+        } catch (_) {
+          // Coba endpoint cadangan atau fallback ke data lokal
+        }
+      }
+      syncedYears.add(targetYear);
+      if (!sourceStatusByYear[targetYear]) {
+        sourceStatusByYear[targetYear] = cached ? 'cache' : 'static';
+      }
+      return false;
+    })().finally(() => {
+      inFlightSync.delete(targetYear);
+    });
+
+    inFlightSync.set(targetYear, job);
+    return job;
+  }
+
+  function hydrateCachedYears() {
+    try {
+      if (typeof localStorage === 'undefined') return;
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || !k.startsWith(CACHE_PREFIX)) continue;
+        const y = parseInt(k.slice(CACHE_PREFIX.length), 10);
+        if (!y) continue;
+        const cached = loadYearFromStorage(y);
+        if (cached) applyYearData(y, cached, 'cache');
+      }
+    } catch (_) {
+      // Abaikan
+    }
+  }
+
+  hydrateCachedYears();
+
+  function getSourceStatus(year) {
+    return sourceStatusByYear[year] || (YEARLY_NATIONAL_HOLIDAYS[year] || CUTI_BERSAMA_BY_YEAR[year] ? 'static' : 'none');
+  }
+
   function getIslamicHoliday(hMonth, hDay) {
     return ISLAMIC_HOLIDAYS.find(h => h.month === hMonth && h.day === hDay) || null;
   }
@@ -114,7 +308,9 @@ const HolidaysData = (() => {
     getIslamicHoliday,
     getGregorianHoliday,
     getCutiBersama,
-    getHoliday
+    getHoliday,
+    syncYear,
+    getSourceStatus
   };
 })();
 

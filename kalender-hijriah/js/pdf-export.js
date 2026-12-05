@@ -285,7 +285,7 @@ const PdfExportEngine = (() => {
       // Top-left: Gregorian day (diperbesar)
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      if (c === 0 || holiday || isB3) {
+      if (c === 0 || holiday) {
         ctx.fillStyle = '#dc2626';
       } else if (cutiBersama) {
         ctx.fillStyle = '#ea580c';
@@ -710,6 +710,9 @@ const PdfExportEngine = (() => {
    * Generate dan download file PDF langsung menggunakan jsPDF
    */
   async function downloadYearPdf(year, paperKey = 'A4', orientation = 'portrait') {
+    if (typeof HolidaysData !== 'undefined' && HolidaysData.syncYear) {
+      await HolidaysData.syncYear(year);
+    }
     const { canvas, paper } = renderYearCalendarToCanvas(year, paperKey, orientation);
 
     if (typeof window.jspdf === 'undefined' || !window.jspdf.jsPDF) {

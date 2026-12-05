@@ -295,6 +295,15 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (window.lucide) window.lucide.createIcons();
+
+    if (typeof HolidaysData !== 'undefined' && HolidaysData.syncYear) {
+      HolidaysData.syncYear(currentViewYear).then((updated) => {
+        if (updated) {
+          renderCalendar();
+          renderSelectedDatePanel(selectedDate);
+        }
+      });
+    }
   }
 
   // Membuat satu elemen sel kalender
@@ -368,7 +377,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const gNum = document.createElement('span');
     let gNumColor = 'text-slate-800 dark:text-slate-100';
-    if (holiday || dayOfWeek === 0 || (isBilangan3Day && !isOtherMonth)) {
+    if (holiday || dayOfWeek === 0) {
       gNumColor = 'text-red-600 dark:text-red-400';
     } else if (cutiBersama) {
       gNumColor = 'text-orange-500 dark:text-orange-400';
