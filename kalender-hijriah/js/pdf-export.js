@@ -152,7 +152,7 @@ const PdfExportEngine = (() => {
 
     // 3. FOOTER PENJELASAN LENGKAP & RAPI
     const footerY = H - margin - footerH;
-    drawFooterExplanations(ctx, margin, footerY, contentW, footerH, s);
+    drawFooterExplanations(ctx, year, margin, footerY, contentW, footerH, s);
 
     return {
       canvas,
@@ -316,7 +316,38 @@ const PdfExportEngine = (() => {
     }
   }
 
-  function drawFooterExplanations(ctx, x, y, w, h, s) {
+  const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+  /**
+   * Mengumpulkan daftar hari libur nasional & hari besar Islam dalam 1 tahun
+   */
+  function getHolidaysForYear(year) {
+    const list = [];
+    for (let m = 1; m <= 12; m++) {
+      const daysInMonth = HijriEngine.getDaysInGregorianMonth(year, m);
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateObj = new Date(year, m - 1, d);
+        const hInfo = HijriEngine.fromGregorian(dateObj, null, false);
+        const gHol = HolidaysData.getGregorianHoliday(m, d);
+        const iHol = HolidaysData.getIslamicHoliday(hInfo.hijriMonth, hInfo.hijriDay);
+        const dateLbl = `${d} ${MONTH_SHORT[m - 1]}`;
+        if (gHol) {
+          list.push({ dateLbl, name: gHol.name, isIslamic: false });
+        }
+        if (iHol) {
+          // Ringkas nama agar muat rapi di kolom legenda
+          const shortName = iHol.name
+            .replace('Hari Raya ', '')
+            .replace('Nabi Muhammad SAW', 'Nabi SAW')
+            .replace('Hari Ke-2', 'Hari ke-2');
+          list.push({ dateLbl, name: shortName, isIslamic: true });
+        }
+      }
+    }
+    return list;
+  }
+
+  function drawFooterExplanations(ctx, year, x, y, w, h, s) {
     ctx.fillStyle = '#f8fafc';
     ctx.strokeStyle = '#cbd5e1';
     ctx.lineWidth = Math.max(1, 1.5 * s);
@@ -325,61 +356,65 @@ const PdfExportEngine = (() => {
     ctx.stroke();
 
     // Top strip: Legenda Warna & Simbol
-    const legendH = Math.round(h * 0.22);
+    const legendH = Math.round(h * 0.19);
     ctx.fillStyle = '#e2e8f0';
     ctx.fillRect(x + 12 * s, y + legendH, w - 24 * s, 1 * s);
 
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
     const ly = y + legendH / 2;
-    let lx = x + 16 * s;
+    let lx = x + 14 * s;
 
     ctx.fillStyle = '#0f172a';
-    ctx.font = `bold ${Math.round(12.5 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.font = `bold ${Math.round(12 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
     ctx.fillText('LEGENDA:', lx, ly);
-    lx += 82 * s;
+    lx += 76 * s;
 
     // Kuning Ompo Uleng
     ctx.fillStyle = '#fef9c3';
     ctx.strokeStyle = '#eab308';
-    drawRoundedRect(ctx, lx, ly - 8 * s, 18 * s, 16 * s, 3 * s);
+    drawRoundedRect(ctx, lx, ly - 7 * s, 16 * s, 14 * s, 3 * s);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#334155';
-    ctx.font = `600 ${Math.round(11.5 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-    ctx.fillText('Kuning: Tgl Ompo Uleng Khusus (2,6,10,14,18,22,26,30 H)', lx + 24 * s, ly);
-    lx += 365 * s;
+    ctx.font = `600 ${Math.round(10.8 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.fillText('Kuning: Tgl Ompo Uleng (2,6,10,14,18,22,26,30 H)', lx + 21 * s, ly);
+    lx += 318 * s;
 
     // Merah Bilangan 3
     ctx.fillStyle = '#fee2e2';
     ctx.strokeStyle = '#f87171';
-    drawRoundedRect(ctx, lx, ly - 8 * s, 18 * s, 16 * s, 3 * s);
+    drawRoundedRect(ctx, lx, ly - 7 * s, 16 * s, 14 * s, 3 * s);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#334155';
-    ctx.fillText('Merah (B3): Hari Bilangan 3', lx + 24 * s, ly);
-    lx += 205 * s;
+    ctx.fillText('Merah (B3): Bilangan 3', lx + 21 * s, ly);
+    lx += 160 * s;
 
     // Angka Hijau Hijriah
     ctx.fillStyle = '#047857';
-    ctx.font = `bold ${Math.round(11.5 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-    ctx.fillText('Angka Kanan Atas: Tgl Hijriah', lx, ly);
-    lx += 205 * s;
+    ctx.font = `bold ${Math.round(10.8 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.fillText('Angka Hijau: Tgl Hijriah', lx, ly);
+    lx += 162 * s;
 
-    // Titik Hari Besar
+    // Angka Merah & Titik Hari Besar / Tanggal Merah
+    ctx.fillStyle = '#dc2626';
+    ctx.font = `bold ${Math.round(10.8 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.fillText('Angka Merah', lx, ly);
+    lx += 82 * s;
     ctx.fillStyle = '#d97706';
     ctx.beginPath();
-    ctx.arc(lx + 6 * s, ly, 4.5 * s, 0, Math.PI * 2);
+    ctx.arc(lx + 4 * s, ly, 4 * s, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#334155';
-    ctx.font = `600 ${Math.round(11.5 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-    ctx.fillText('Titik Oranye: Hari Besar Islam / Nasional', lx + 16 * s, ly);
+    ctx.font = `600 ${Math.round(10.8 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.fillText(': Ahad / Tanggal Merah & Hari Besar', lx + 12 * s, ly);
 
-    // 3 Kolom: [1] Tabel Matriks Ompo Uleng, [2] Bilangan 3, [3] Weton & Taqwim
+    // 3 Kolom: [1] Tabel Matriks Ompo Uleng, [2] Bilangan 3 + Weton & Taqwim, [3] Hari Libur / Tanggal Merah
     const bodyY = y + legendH + 8 * s;
     const bodyH = h - legendH - 16 * s;
-    const colGap = 12 * s;
-    const col1W = w * 0.46;
+    const colGap = 10 * s;
+    const col1W = w * 0.42;
     const col2W = w * 0.26;
     const col3W = w - col1W - col2W - colGap * 2 - 24 * s;
 
@@ -562,65 +597,99 @@ const PdfExportEngine = (() => {
     ctx.textBaseline = 'top';
     ctx.textAlign = 'left';
 
-    // --- KOLOM 2: BILANGAN 3 ---
+    // --- KOLOM 2: BILANGAN 3 (Atas) & WETON JAWA / TAQWIM (Bawah) ---
+    const col2Gap = 8 * s;
+    const box2aH = (bodyH - col2Gap) * 0.48;
+    const box2bH = bodyH - col2Gap - box2aH;
+    const box2bY = bodyY + box2aH + col2Gap;
+
     ctx.fillStyle = '#ffffff';
     ctx.strokeStyle = '#fca5a5';
-    drawRoundedRect(ctx, c2x, bodyY, col2W, bodyH, 8 * s);
+    drawRoundedRect(ctx, c2x, bodyY, col2W, box2aH, 8 * s);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = '#b91c1c';
-    ctx.font = `bold ${Math.round(12.5 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-    ctx.fillText('2. BILANGAN 3 (Kotak Merah / B3)', c2x + 10 * s, bodyY + 8 * s);
+    ctx.font = `bold ${Math.round(11 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.fillText('2. BILANGAN 3 (Kotak Merah / B3)', c2x + 9 * s, bodyY + 7 * s);
 
     ctx.fillStyle = '#334155';
-    ctx.font = `400 ${Math.round(10.5 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-    const nextY2 = wrapText(
-      ctx,
-      'Hari perhatian/pantangan bulanan dalam tradisi kalender yang bergeser maju +2 hari setiap berganti bulan (acuan Jan 2026 = Jumat).',
-      c2x + 10 * s,
-      bodyY + 26 * s,
-      col2W - 20 * s,
-      14 * s
-    );
+    ctx.font = `400 ${Math.round(9.2 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
     wrapText(
       ctx,
-      'Setiap tanggal yang jatuh pada hari Bilangan 3 di bulan berjalan ditandai warna merah muda dan label "B3". Nama hari Bilangan 3 tiap bulan tertera di pojok kanan atas masing-masing kotak bulan.',
-      c2x + 10 * s,
-      nextY2 + 4 * s,
-      col2W - 20 * s,
-      13.5 * s
+      'Hari pantangan/perhatian bulanan yang bergeser maju +2 hari tiap bulan (acuan Jan 2026 = Jumat). Ditandai kotak merah "B3" & tertulis di header tiap bulan.',
+      c2x + 9 * s,
+      bodyY + 23 * s,
+      col2W - 18 * s,
+      12 * s
     );
 
-    // --- KOLOM 3: PASARAN JAWA & TAQWIM ---
     ctx.fillStyle = '#ffffff';
     ctx.strokeStyle = '#fcd34d';
-    drawRoundedRect(ctx, c3x, bodyY, col3W, bodyH, 8 * s);
+    drawRoundedRect(ctx, c2x, box2bY, col2W, box2bH, 8 * s);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = '#b45309';
-    ctx.font = `bold ${Math.round(12.5 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-    ctx.fillText('3. WETON JAWA & TAQWIM HIJRIAH', c3x + 10 * s, bodyY + 8 * s);
+    ctx.font = `bold ${Math.round(11 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.fillText('3. WETON JAWA & TAQWIM HIJRIAH', c2x + 9 * s, box2bY + 7 * s);
 
     ctx.fillStyle = '#334155';
-    ctx.font = `400 ${Math.round(10.2 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-    const nextY3 = wrapText(
-      ctx,
-      'Pasaran (Neptu): Lg=Legi(5), Ph=Pahing(9), Pn=Pon(7), Wg=Wage(4), Kl=Kliwon(8). Neptu Hari: Ahad(5), Sen(4), Sel(3), Rab(7), Kam(8), Jum(6), Sab(9).',
-      c3x + 10 * s,
-      bodyY + 26 * s,
-      col3W - 20 * s,
-      13.5 * s
-    );
+    ctx.font = `400 ${Math.round(9 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
     wrapText(
       ctx,
-      'Taqwim Hijriah mengacu kriteria Neo MABIMS Kemenag RI. Awal bulan Ramadhan, Syawal & Dzulhijjah tetap mengikuti ketetapan resmi Sidang Isbat.',
-      c3x + 10 * s,
-      nextY3 + 4 * s,
-      col3W - 20 * s,
-      13.5 * s
+      'Pasaran: Lg=Legi(5), Ph=Pahing(9), Pn=Pon(7), Wg=Wage(4), Kl=Kliwon(8). Taqwim mengacu Neo MABIMS Kemenag RI & ketetapan Sidang Isbat.',
+      c2x + 9 * s,
+      box2bY + 23 * s,
+      col2W - 18 * s,
+      12 * s
     );
+
+    // --- KOLOM 3: HARI LIBUR / TANGGAL MERAH & HARI BESAR ---
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#f87171';
+    drawRoundedRect(ctx, c3x, bodyY, col3W, bodyH, 8 * s);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#dc2626';
+    ctx.font = `bold ${Math.round(11.5 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.fillText(`4. TANGGAL MERAH & HARI BESAR ${year}`, c3x + 10 * s, bodyY + 8 * s);
+
+    const holidaysList = getHolidaysForYear(year);
+    const listTopY = bodyY + 25 * s;
+    const listAvailH = bodyH - 32 * s;
+    const lineH = Math.min(13 * s, listAvailH / Math.max(1, Math.ceil(holidaysList.length / 2)));
+    const subColW = (col3W - 20 * s) / 2;
+    const halfCount = Math.ceil(holidaysList.length / 2);
+
+    holidaysList.forEach((item, idx) => {
+      const isRightCol = idx >= halfCount;
+      const rowInCol = isRightCol ? idx - halfCount : idx;
+      const hx = c3x + 10 * s + (isRightCol ? subColW + 4 * s : 0);
+      const hy = listTopY + rowInCol * lineH;
+
+      // Bullet warna merah (nasional) / oranye (Islam)
+      ctx.fillStyle = item.isIslamic ? '#d97706' : '#dc2626';
+      ctx.beginPath();
+      ctx.arc(hx + 3 * s, hy + 4.5 * s, 2.2 * s, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = `bold ${Math.round(8.2 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+      const dateStr = `${item.dateLbl}: `;
+      ctx.fillText(dateStr, hx + 8 * s, hy);
+
+      const dateW = ctx.measureText(dateStr).width;
+      ctx.fillStyle = '#334155';
+      ctx.font = `400 ${Math.round(8.2 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+      const maxNameW = subColW - 10 * s - dateW;
+      let displayName = item.name;
+      while (ctx.measureText(displayName).width > maxNameW && displayName.length > 4) {
+        displayName = displayName.slice(0, -2) + '…';
+      }
+      ctx.fillText(displayName, hx + 8 * s + dateW, hy);
+    });
   }
 
   /**
