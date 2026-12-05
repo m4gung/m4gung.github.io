@@ -306,7 +306,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const hInfo = HijriEngine.fromGregorian(dateObj, null, false);
     const primbon = PrimbonEngine.getPasaran(dateObj);
-    const holiday = HolidaysData.getHoliday(hInfo.hijriMonth, hInfo.hijriDay, gMonth, gDay);
+    const holiday = HolidaysData.getHoliday(hInfo.hijriMonth, hInfo.hijriDay, gMonth, gDay, gYear);
+    const cutiBersama = HolidaysData.getCutiBersama(gYear, gMonth, gDay);
 
     // Cek event aktif
     const eventContext = {
@@ -366,11 +367,18 @@ document.addEventListener('DOMContentLoaded', () => {
     topRow.className = 'flex items-start justify-between w-full';
 
     const gNum = document.createElement('span');
-    gNum.className = `text-sm sm:text-base font-bold ${holiday || dayOfWeek === 0 || (isBilangan3Day && !isOtherMonth) ? 'text-red-600 dark:text-red-400' : 'text-slate-800 dark:text-slate-100'}`;
+    let gNumColor = 'text-slate-800 dark:text-slate-100';
+    if (holiday || dayOfWeek === 0 || (isBilangan3Day && !isOtherMonth)) {
+      gNumColor = 'text-red-600 dark:text-red-400';
+    } else if (cutiBersama) {
+      gNumColor = 'text-orange-500 dark:text-orange-400';
+    }
+    gNum.className = `text-lg sm:text-xl leading-none font-bold ${gNumColor}`;
     gNum.textContent = gDay;
+    if (cutiBersama) gNum.title = `${cutiBersama.name} (SKB 3 Menteri & BI)`;
 
     const hBadge = document.createElement('span');
-    hBadge.className = 'text-[11px] font-bold px-1.5 py-0.2 rounded bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 leading-tight';
+    hBadge.className = 'text-xs sm:text-[13px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 leading-tight';
     hBadge.textContent = hInfo.hijriDay;
     hBadge.title = `${hInfo.hijriDay} ${hInfo.hijriMonthName}`;
 
@@ -405,6 +413,14 @@ document.addEventListener('DOMContentLoaded', () => {
       holDot.className = 'w-2 h-2 rounded-full bg-red-500 flex-shrink-0';
       holDot.title = holiday.name;
       bottomRow.appendChild(holDot);
+    }
+
+    if (cutiBersama) {
+      const cutiBadge = document.createElement('span');
+      cutiBadge.className = 'text-[9px] px-1 py-0.2 rounded font-bold bg-orange-500 text-white flex-shrink-0';
+      cutiBadge.textContent = 'Cuti';
+      cutiBadge.title = `${cutiBersama.name} (Pemerintah & BI)`;
+      bottomRow.appendChild(cutiBadge);
     }
 
     if (isBilangan3Day && !isOtherMonth) {
@@ -447,7 +463,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const hInfo = HijriEngine.fromGregorian(dateObj, null, false);
     const primbon = PrimbonEngine.getPasaran(dateObj);
-    const holiday = HolidaysData.getHoliday(hInfo.hijriMonth, hInfo.hijriDay, gMonth, gDay);
+    const holiday = HolidaysData.getHoliday(hInfo.hijriMonth, hInfo.hijriDay, gMonth, gDay, gYear);
+    const cutiBersama = HolidaysData.getCutiBersama(gYear, gMonth, gDay);
 
     selectedDateTitle.textContent = `${hInfo.dayName}, ${gDay} ${HijriEngine.GREGORIAN_MONTHS[dateObj.getMonth()]} ${gYear}`;
     selectedHijriTitle.textContent = `${hInfo.hijriDay} ${hInfo.hijriMonthName} ${hInfo.hijriYear} H (${hInfo.hijriMonthArabic})`;
@@ -463,6 +480,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (holiday) {
       selectedDateTitle.innerHTML += `<span class="block text-xs font-semibold text-red-500 mt-0.5">${holiday.name}</span>`;
+    }
+    if (cutiBersama) {
+      selectedDateTitle.innerHTML += `<span class="block text-xs font-semibold text-orange-500 mt-0.5">${cutiBersama.name} (Pemerintah & BI)</span>`;
     }
 
     // Weton

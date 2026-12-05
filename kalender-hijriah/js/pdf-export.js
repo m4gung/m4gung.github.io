@@ -251,7 +251,8 @@ const PdfExportEngine = (() => {
       const dateObj = new Date(year, month - 1, day);
       const hInfo = HijriEngine.fromGregorian(dateObj, null, false);
       const primbon = PrimbonEngine.getPasaran(dateObj);
-      const holiday = HolidaysData.getHoliday(hInfo.hijriMonth, hInfo.hijriDay, month, day);
+      const holiday = HolidaysData.getHoliday(hInfo.hijriMonth, hInfo.hijriDay, month, day, year);
+      const cutiBersama = HolidaysData.getCutiBersama(year, month, day);
 
       const isOmpo = OmpoUlengEngine.isHighlightedDate(hInfo.hijriDay);
       const isB3 = typeof Bilangan3Engine !== 'undefined' && Bilangan3Engine.isBilangan3(dateObj);
@@ -281,36 +282,47 @@ const PdfExportEngine = (() => {
       ctx.fill();
       ctx.stroke();
 
-      // Top-left: Gregorian day
+      // Top-left: Gregorian day (diperbesar)
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
-      ctx.fillStyle = (c === 0 || holiday || isB3) ? '#dc2626' : '#0f172a';
-      ctx.font = `bold ${Math.round(13.5 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-      ctx.fillText(String(day), cellX + 3.5 * s, cellY + 3 * s);
+      if (c === 0 || holiday || isB3) {
+        ctx.fillStyle = '#dc2626';
+      } else if (cutiBersama) {
+        ctx.fillStyle = '#ea580c';
+      } else {
+        ctx.fillStyle = '#0f172a';
+      }
+      ctx.font = `bold ${Math.round(16.5 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+      ctx.fillText(String(day), cellX + 3 * s, cellY + 2 * s);
 
-      // Top-right: Hijri day
+      // Top-right: Hijri day (sedikit diperbesar)
       ctx.textAlign = 'right';
       ctx.fillStyle = '#047857';
-      ctx.font = `bold ${Math.round(9.5 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-      ctx.fillText(String(hInfo.hijriDay), cellX + cw - 3.5 * s, cellY + 3.5 * s);
+      ctx.font = `bold ${Math.round(11 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+      ctx.fillText(String(hInfo.hijriDay), cellX + cw - 3 * s, cellY + 2.8 * s);
 
       // Bottom-left: Pasaran Jawa singkat
       ctx.textAlign = 'left';
       ctx.textBaseline = 'bottom';
       ctx.fillStyle = '#64748b';
-      ctx.font = `500 ${Math.round(8.5 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-      ctx.fillText(PASARAN_SHORT[primbon.pasaran] || primbon.pasaran, cellX + 3.5 * s, cellY + ch - 2.5 * s);
+      ctx.font = `500 ${Math.round(8.2 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+      ctx.fillText(PASARAN_SHORT[primbon.pasaran] || primbon.pasaran, cellX + 3 * s, cellY + ch - 2 * s);
 
-      // Bottom-right: B3 / Holiday indicator
+      // Bottom-right: B3 / Holiday / Cuti Bersama indicator
       if (isB3) {
         ctx.textAlign = 'right';
         ctx.fillStyle = '#dc2626';
         ctx.font = `bold ${Math.round(8 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-        ctx.fillText('B3', cellX + cw - 3 * s, cellY + ch - 2.5 * s);
+        ctx.fillText('B3', cellX + cw - 3 * s, cellY + ch - 2 * s);
+      } else if (cutiBersama) {
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.arc(cellX + cw - 5.5 * s, cellY + ch - 5.5 * s, 2.5 * s, 0, Math.PI * 2);
+        ctx.fill();
       } else if (holiday) {
         ctx.fillStyle = '#d97706';
         ctx.beginPath();
-        ctx.arc(cellX + cw - 5.5 * s, cellY + ch - 6 * s, 2.5 * s, 0, Math.PI * 2);
+        ctx.arc(cellX + cw - 5.5 * s, cellY + ch - 5.5 * s, 2.5 * s, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -319,7 +331,7 @@ const PdfExportEngine = (() => {
   const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
   /**
-   * Mengumpulkan daftar hari libur nasional & hari besar Islam dalam 1 tahun
+   * Mengumpulkan daftar hari libur nasional, cuti bersama (SKB 3 Menteri & BI), & hari besar Islam dalam 1 tahun
    */
   function getHolidaysForYear(year) {
     const list = [];
@@ -328,19 +340,23 @@ const PdfExportEngine = (() => {
       for (let d = 1; d <= daysInMonth; d++) {
         const dateObj = new Date(year, m - 1, d);
         const hInfo = HijriEngine.fromGregorian(dateObj, null, false);
-        const gHol = HolidaysData.getGregorianHoliday(m, d);
+        const gHol = HolidaysData.getGregorianHoliday(m, d, year);
         const iHol = HolidaysData.getIslamicHoliday(hInfo.hijriMonth, hInfo.hijriDay);
+        const cuti = HolidaysData.getCutiBersama(year, m, d);
         const dateLbl = `${d} ${MONTH_SHORT[m - 1]}`;
         if (gHol) {
-          list.push({ dateLbl, name: gHol.name, isIslamic: false });
+          list.push({ dateLbl, name: gHol.name, isIslamic: false, isCutiBersama: false });
         }
         if (iHol) {
-          // Ringkas nama agar muat rapi di kolom legenda
           const shortName = iHol.name
             .replace('Hari Raya ', '')
             .replace('Nabi Muhammad SAW', 'Nabi SAW')
             .replace('Hari Ke-2', 'Hari ke-2');
-          list.push({ dateLbl, name: shortName, isIslamic: true });
+          list.push({ dateLbl, name: shortName, isIslamic: true, isCutiBersama: false });
+        }
+        if (cuti) {
+          const shortCuti = cuti.name.replace('Cuti Bersama ', 'Cuti: ');
+          list.push({ dateLbl, name: shortCuti, isIslamic: false, isCutiBersama: true });
         }
       }
     }
@@ -373,42 +389,40 @@ const PdfExportEngine = (() => {
     // Kuning Ompo Uleng
     ctx.fillStyle = '#fef9c3';
     ctx.strokeStyle = '#eab308';
-    drawRoundedRect(ctx, lx, ly - 7 * s, 16 * s, 14 * s, 3 * s);
+    drawRoundedRect(ctx, lx, ly - 7 * s, 15 * s, 13 * s, 3 * s);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#334155';
-    ctx.font = `600 ${Math.round(10.8 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-    ctx.fillText('Kuning: Tgl Ompo Uleng (2,6,10,14,18,22,26,30 H)', lx + 21 * s, ly);
-    lx += 318 * s;
+    ctx.font = `600 ${Math.round(10.2 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.fillText('Kuning: Ompo Uleng (2,6,10,14,18,22,26,30 H)', lx + 19 * s, ly);
+    lx += 282 * s;
 
     // Merah Bilangan 3
     ctx.fillStyle = '#fee2e2';
     ctx.strokeStyle = '#f87171';
-    drawRoundedRect(ctx, lx, ly - 7 * s, 16 * s, 14 * s, 3 * s);
+    drawRoundedRect(ctx, lx, ly - 7 * s, 15 * s, 13 * s, 3 * s);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = '#334155';
-    ctx.fillText('Merah (B3): Bilangan 3', lx + 21 * s, ly);
-    lx += 160 * s;
+    ctx.fillText('Merah (B3): Bilangan 3', lx + 19 * s, ly);
+    lx += 146 * s;
 
     // Angka Hijau Hijriah
     ctx.fillStyle = '#047857';
-    ctx.font = `bold ${Math.round(10.8 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-    ctx.fillText('Angka Hijau: Tgl Hijriah', lx, ly);
-    lx += 162 * s;
+    ctx.font = `bold ${Math.round(10.2 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.fillText('Angka Hijau: Hijriah', lx, ly);
+    lx += 126 * s;
+
+    // Angka Oranye Cuti Bersama (Pemerintah & BI)
+    ctx.fillStyle = '#ea580c';
+    ctx.font = `bold ${Math.round(10.2 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.fillText('Angka Oranye: Cuti Bersama (RI & BI)', lx, ly);
+    lx += 216 * s;
 
     // Angka Merah & Titik Hari Besar / Tanggal Merah
     ctx.fillStyle = '#dc2626';
-    ctx.font = `bold ${Math.round(10.8 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-    ctx.fillText('Angka Merah', lx, ly);
-    lx += 82 * s;
-    ctx.fillStyle = '#d97706';
-    ctx.beginPath();
-    ctx.arc(lx + 4 * s, ly, 4 * s, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#334155';
-    ctx.font = `600 ${Math.round(10.8 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-    ctx.fillText(': Ahad / Tanggal Merah & Hari Besar', lx + 12 * s, ly);
+    ctx.font = `bold ${Math.round(10.2 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+    ctx.fillText('Angka Merah: Libur / Ahad', lx, ly);
 
     // 3 Kolom: [1] Tabel Matriks Ompo Uleng, [2] Bilangan 3 + Weton & Taqwim, [3] Hari Libur / Tanggal Merah
     const bodyY = y + legendH + 8 * s;
@@ -669,20 +683,20 @@ const PdfExportEngine = (() => {
       const hx = c3x + 10 * s + (isRightCol ? subColW + 4 * s : 0);
       const hy = listTopY + rowInCol * lineH;
 
-      // Bullet warna merah (nasional) / oranye (Islam)
-      ctx.fillStyle = item.isIslamic ? '#d97706' : '#dc2626';
+      // Bullet warna: oranye terang (Cuti Bersama), merah (nasional), oranye gelap (Islam)
+      ctx.fillStyle = item.isCutiBersama ? '#f97316' : (item.isIslamic ? '#d97706' : '#dc2626');
       ctx.beginPath();
       ctx.arc(hx + 3 * s, hy + 4.5 * s, 2.2 * s, 0, Math.PI * 2);
       ctx.fill();
 
-      ctx.fillStyle = '#0f172a';
-      ctx.font = `bold ${Math.round(8.2 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+      ctx.fillStyle = item.isCutiBersama ? '#ea580c' : '#0f172a';
+      ctx.font = `bold ${Math.round(7.8 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
       const dateStr = `${item.dateLbl}: `;
       ctx.fillText(dateStr, hx + 8 * s, hy);
 
       const dateW = ctx.measureText(dateStr).width;
-      ctx.fillStyle = '#334155';
-      ctx.font = `400 ${Math.round(8.2 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
+      ctx.fillStyle = item.isCutiBersama ? '#c2410c' : '#334155';
+      ctx.font = `400 ${Math.round(7.8 * s)}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
       const maxNameW = subColW - 10 * s - dateW;
       let displayName = item.name;
       while (ctx.measureText(displayName).width > maxNameW && displayName.length > 4) {
